@@ -47,7 +47,7 @@ suppressPackageStartupMessages({
 
 
 GenerateData<- function(n,N,p,OR, MAR){
-  sigma= 2  # the sd of the error term eta   
+  sigma= 1  # the sd of the error term eta   
   
   alpha0=1
   alpha1=rep(1,p)
@@ -60,7 +60,7 @@ GenerateData<- function(n,N,p,OR, MAR){
     Y=alpha0+X%*%alpha1+rnorm(n+N,0,1) ####OR1
     
   }else{
-    Y=alpha0+X%*%alpha1+(X^3-X^2+exp(X))%*%alpha2+rnorm(n+N,0,2) ###OR2 
+    Y=alpha0+X%*%alpha1+(X^3-X^2+exp(X))%*%alpha2+rnorm(n+N,0,1) ###OR2 
   }
   
   
