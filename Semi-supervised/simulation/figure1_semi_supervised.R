@@ -98,7 +98,7 @@ source(
 n <- 1000
 # labeled sample size
 
-N <- 1500
+N <- 2500
 # unlabeled sample size
 
 p <- 4
@@ -195,7 +195,7 @@ if (OR == 1) {
     rnorm(
       n_target,
       0,
-      2
+      1
     )
 }
 
