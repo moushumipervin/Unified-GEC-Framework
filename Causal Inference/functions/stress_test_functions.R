@@ -2425,7 +2425,7 @@ gec_ate_sandwich <- function(
     yhat0,
     lambda1,
     lambda0,
-    entropy = c("SL", "EL", "ET", "HD", "CE"),
+    entropy = c( "EL", "ET", "HD", "CE"),
     phi_hat = NULL,
     pi_hat = NULL,
     tol = 1e-10
@@ -2492,9 +2492,7 @@ gec_ate_sandwich <- function(
   
   q_fun <- function(p) {
     
-    if (entropy == "SL") {
-      return(1 / p - 1)
-    }
+   
     
     if (entropy == "EL") {
       return(-p)
@@ -2520,10 +2518,6 @@ gec_ate_sandwich <- function(
   
   q_prime <- function(p) {
     
-    if (entropy == "SL") {
-      return(-1 / p^2)
-    }
-    
     if (entropy == "EL") {
       return(rep(-1, length(p)))
     }
@@ -2547,11 +2541,7 @@ gec_ate_sandwich <- function(
   ###########################################################################
   
   weight_fun <- function(eta) {
-    
-    if (entropy == "SL") {
-      return(1 + eta)
-    }
-    
+
     if (entropy == "EL") {
       return(-1 / eta)
     }
@@ -2576,10 +2566,7 @@ gec_ate_sandwich <- function(
   
   weight_deriv <- function(eta) {
     
-    if (entropy == "SL") {
-      return(rep(1, length(eta)))
-    }
-    
+
     if (entropy == "EL") {
       return(1 / eta^2)
     }
@@ -3499,417 +3486,103 @@ newton_backtracking_dual <- function(
 }
 
 
-
-solve_lambda_dual <- function(
-    b_mat,
-    pi_hat,
-    D,
-    entropy = c("SL", "EL", "ET", "HD", "CE"),
-    lambda_start = NULL,
-    maxit = 1000,
-
-    eps_domain = 1e-8) {
-  
+gec_weights <- function(b, pi, delta, entropy = c("CE", "EL", "ET", "HD"),
+                        pi_c = 1 - pi, tol = 1e-8, maxit = 200) {
   entropy <- match.arg(entropy)
+  b <- as.matrix(b); N <- nrow(b); obs <- delta == 1
   
-  b_mat <- as.matrix(b_mat)
-  pi_hat <- as.numeric(pi_hat)
-  D <- as.numeric(D)
+  # debiasing covariate g(1/pi)
+  g <- switch(entropy, EL = -pi, ET = -log(pi), HD = -sqrt(pi) / 2, CE = log(pi_c))
+  # F (convex conjugate), F' = g^{-1} (the weight), F''
+  F0 <- switch(entropy, EL = function(v) -log(-v), ET = function(v) exp(v),
+               HD = function(v) -1 / (4 * v),      CE = function(v) -log(expm1(-v)))
+  F1 <- switch(entropy, EL = function(v) -1 / v,   ET = function(v) exp(v),
+               HD = function(v) 1 / (4 * v^2),     CE = function(v) -1 / expm1(v))
+  F2 <- switch(entropy, EL = function(v) 1 / v^2,  ET = function(v) exp(v),
+               HD = function(v) -1 / (2 * v^3),    CE = function(v) exp(v) / expm1(v)^2)
+  in_domain <- function(v) entropy == "ET" || all(v < 0)
   
-  N <- length(D)
+  # (1) center and scale: mean over all N units, SD over the observed units
+  x   <- cbind(b, g)
+  mu  <- colMeans(x)
+  sdx <- apply(x[obs, , drop = FALSE], 2, sd)
+  fail <- function(it = 0) list(w = rep(NA_real_, sum(obs)), converged = FALSE,
+                                lambda = rep(NA_real_, ncol(x) + 1), residual = NA_real_, iter = it)
+  if (any(!is.finite(x)) || any(!is.finite(sdx)) || any(sdx == 0)) return(fail())
+  s   <- cbind(1, sweep(sweep(x[obs, , drop = FALSE], 2, mu), 2, sdx, "/"))
+  tot <- c(N, rep(0, ncol(x)))            # totals over all N units after centering
   
-  stopifnot(
-    nrow(b_mat) == N,
-    length(pi_hat) == N,
-    length(D) == N
-  )
+  # (2) start from the IPW solution: lambda = (0,...,0,1) on the original scale
+  p   <- ncol(x)
+  lam <- c(mu[p], rep(0, p - 1), sdx[p])
+  v   <- drop(s %*% lam)
+  if (!in_domain(v)) return(fail())
+  obj <- sum(F0(v)) - sum(lam * tot)
   
-  # Avoid exact 0/1 propensity values
-  pi_hat <- pmin(
-    pmax(pi_hat, 1e-8),
-    1 - 1e-8
-  )
-  
-  
-  # ============================================================
-  # 1. Entropy-specific debiasing covariate g(pi^{-1})
-  # ============================================================
-  
-  g_pi <- switch(
-    entropy,
-    
-    # Squared loss:
-    # g(omega) = omega - 1
-    # g(pi^{-1}) = pi^{-1} - 1
-    SL = 1 / pi_hat - 1,
-    
-    # Empirical likelihood:
-    # g(omega) = -1/omega
-    # g(pi^{-1}) = -pi
-    EL = -pi_hat,
-    
-    # Exponential tilting:
-    # g(omega) = log(omega)
-    # g(pi^{-1}) = log(pi^{-1})
-    ET = log(1 / pi_hat),
-    
-    # Hellinger:
-    # g(omega) = -1/(2 sqrt(omega))
-    # g(pi^{-1}) = -sqrt(pi)/2
-    HD = -sqrt(pi_hat) / 2,
-    
-    # Contrast entropy:
-    # g(pi^{-1}) = log(1 - pi)
-    CE = log1p(-pi_hat)
-  )
-  
-  weight_deriv <- switch(
-    entropy,
-    
-    SL = function(eta) {
-      rep(1, length(eta))
-    },
-    
-    EL = function(eta) {
-      1 / eta^2
-    },
-    
-    ET = function(eta) {
-      exp(eta)
-    },
-    
-    HD = function(eta) {
-      -1 / (2 * eta^3)
-    },
-    
-    CE = function(eta) {
-      exp(eta) / expm1(eta)^2
+  conv <- FALSE; res <- Inf
+  for (it in seq_len(maxit)) {
+    w    <- F1(v)
+    grad <- drop(crossprod(s, w)) - tot
+    res  <- max(abs(grad)) / N
+    if (is.finite(res) && res < tol) { conv <- TRUE; break }
+    step <- tryCatch(-solve(crossprod(s, s * F2(v)), grad), error = function(e) NULL)
+    if (is.null(step) || any(!is.finite(step))) break
+    # (3) backtracking: stay inside the domain and decrease the dual objective
+    a <- 1; ok <- FALSE
+    while (a > 1e-12) {
+      lam1 <- lam + a * step; v1 <- drop(s %*% lam1)
+      if (in_domain(v1)) {
+        obj1 <- sum(F0(v1)) - sum(lam1 * tot)
+        if (is.finite(obj1) && obj1 <= obj + 1e-4 * a * sum(grad * step) + 1e-9 * abs(obj)) { ok <- TRUE; break }
+      }
+      a <- a / 2
     }
-  )
-  # ============================================================
-  # 2. Calibration vector
-  #
-  # Include 1 explicitly so normalization is part of the
-  # calibration equations:
-  #
-  # sum_i D_i omega_i = N
-  # ============================================================
-  
-  S <- cbind(
-    intercept = 1,
-    b_mat,
-    g_pi = g_pi
-  )
-  
-  q <- ncol(S)
-  
-  
-  # ============================================================
-  # 3. Entropy-specific inverse dual map omega = g^{-1}(eta)
-  # ============================================================
-  
-  weight_fun <- switch(
-    entropy,
-    
-    SL = function(eta) {
-      1 + eta
-    },
-    
-    EL = function(eta) {
-      -1 / eta
-    },
-    
-    ET = function(eta) {
-      exp(eta)
-    },
-    
-    HD = function(eta) {
-      1 / (4 * eta^2)
-    },
-    
-    CE = function(eta) {
-      -1 / expm1(eta)
-    }
-  )
-  
-  
-  # ============================================================
-  # 4. Valid dual domain
-  # ============================================================
-  
-  valid_eta <- switch(
-    entropy,
-    
-    SL = function(eta) {
-      all(eta > -1 + eps_domain)
-    },
-    
-    EL = function(eta) {
-      all(eta < -eps_domain)
-    },
-    
-    ET = function(eta) {
-      all(is.finite(eta))
-    },
-    
-    HD = function(eta) {
-      all(eta < -eps_domain)
-    },
-    
-    CE = function(eta) {
-      all(eta < -eps_domain)
-    }
-  )
-  
-  
-  # ============================================================
-  # 5. Primitive F satisfying F'(eta) = omega(eta)
-  # ============================================================
-  
-  F_fun <- switch(
-    entropy,
-    
-    SL = function(eta) {
-      eta + 0.5 * eta^2
-    },
-    
-    EL = function(eta) {
-      -log(-eta)
-    },
-    
-    ET = function(eta) {
-      exp(eta)
-    },
-    
-    HD = function(eta) {
-      -1 / (4 * eta)
-    },
-    
-    CE = function(eta) {
-      eta - log(-expm1(eta))
-    }
-  )
-  
-  
-  # ============================================================
-  # 6. Starting value
-  # ============================================================
-  
-  if (is.null(lambda_start)) {
-    
-    lambda_start <- rep(0, q)
-    
-    if (entropy == "ET") {
-      
-      # Correct-PS motivated ET start
-      lambda_start[q] <- 1
-      
-    } else if (entropy %in% c("EL", "HD", "CE")) {
-      
-      # Need eta < 0
-      # Intercept term makes this convenient
-      lambda_start[1] <- -1
-      
-    } else if (entropy == "SL") {
-      
-      lambda_start[1] <- 0
-    }
+    if (!ok) break
+    lam <- lam1; v <- v1; obj <- obj1
   }
+  slope <- lam[-1] / sdx
+  list(w = F1(v), converged = conv, lambda = unname(c(lam[1] - sum(slope * mu), slope)),
+       residual = res, iter = it)
+}
+
+solve_lambda_dual <- function(b_mat, pi_hat, D, entropy = c("EL","ET","HD","CE"),
+                              pi_c = 1 - pi_hat, maxit = 200, tol = 1e-8) {
+  entropy <- match.arg(entropy)
+  f  <- gec_weights(b_mat, pi_hat, D, entropy, pi_c = pi_c, tol = tol, maxit = maxit)
+  ok <- isTRUE(f$converged)
+  w_all <- numeric(length(D)); if (ok) w_all[D == 1] <- f$w
+  list(converged   = ok,
+       lambda      = f$lambda,
+       weights_all = if (ok) w_all else NULL,   # never hand out non-converged weights
+       weights     = if (ok) f$w else NULL,
+       max_score   = f$residual, iterations = f$iter)
+}
+
+estimate_ATE_dual <- function(fold_t1, fold_t0, entropy = c("EL","ET","HD","CE"), maxit = 200) {
+  entropy <- match.arg(entropy)
+  dat1 <- do.call(rbind, fold_t1); dat1 <- dat1[order(dat1$ID), ]
+  dat0 <- do.call(rbind, fold_t0); dat0 <- dat0[order(dat0$ID), ]
+  stopifnot(identical(dat1$ID, dat0$ID))
   
-  # ============================================================
-  # 9. Optimization
-  # ============================================================
+  xvars <- grep("^x\\d+$", names(dat1), value = TRUE)
+  eta <- suppressWarnings(
+    predict(glm(reformulate(xvars, "D"), binomial(), data = dat1), type = "link"))
   
-  fit <- newton_backtracking_dual(
-    S = S,
-    D = D,
-    weight_fun = weight_fun,
-    weight_deriv = weight_deriv,
-    F_fun = F_fun,
-    valid_eta = valid_eta,
-    lambda_start = lambda_start,
-    tol = 1e-8,
-    maxit = maxit
-  )
+  D1 <- as.numeric(dat1$D == 1); D0 <- 1 - D1
+  fit1 <- solve_lambda_dual(dat1$y.hat, plogis(eta),  D1, entropy, pi_c = plogis(-eta), maxit = maxit)
+  fit0 <- solve_lambda_dual(dat0$y.hat, plogis(-eta), D0, entropy, pi_c = plogis(eta),  maxit = maxit)
   
-  # ============================================================
-  # 10. Final weights
-  # ============================================================
+  if (!fit1$converged || !fit0$converged)
+    return(list(ATE = NA_real_, fit1 = fit1, fit0 = fit0, hard_failure = TRUE))
   
-  # ============================================================
-  # Attach information needed later
-  # ============================================================
-  
-  fit$S <- S
-  fit$g_pi <- g_pi
-  fit$entropy <- entropy
-  
-  return(fit)
+  N <- nrow(dat1)
+  theta1 <- sum(fit1$weights_all * dat1$y) / N
+  theta0 <- sum(fit0$weights_all * dat0$y) / N
+  list(ATE = theta1 - theta0, theta1 = theta1, theta0 = theta0, fit1 = fit1, fit0 = fit0)
 }
 
 
 
-estimate_ATE_dual <- function(
-    fold_t1,
-    fold_t0,
-    entropy = c("SL", "EL", "ET", "HD", "CE"),
-    maxit = 1000) {
-  
-  entropy <- match.arg(entropy)
-  
-  
-  # ============================================================
-  # Reconstruct full cross-fitted datasets
-  # ============================================================
-  
-  dat1 <- do.call(
-    rbind,
-    fold_t1
-  )
-  
-  dat0 <- do.call(
-    rbind,
-    fold_t0
-  )
-  
-  
-  # ============================================================
-  # Treated arm
-  #
-  # D1 = I(T = 1)
-  # pi1 = P(T = 1 | X)
-  # b1 = cross-fitted prediction of Y(1)
-  # ============================================================
-  
-  D1 <- as.numeric(
-    dat1$D == 1
-  )
-  
-  fit1 <- solve_lambda_dual(
-    b_mat = matrix(
-      dat1$y.hat,
-      ncol = 1
-    ),
-    pi_hat = dat1$pi.hat,
-    D = D1,
-    entropy = entropy,
-    maxit = maxit
-  )
-  
-  
-  # ============================================================
-  # Control arm
-  #
-  # D0 = I(T = 0)
-  # pi0 = P(T = 0 | X) = 1 - pi1
-  # b0 = cross-fitted prediction of Y(0)
-  # ============================================================
-  
-  D0 <- as.numeric(
-    dat0$D == 0
-  )
-  
-  fit0 <- solve_lambda_dual(
-    b_mat = matrix(
-      dat0$y.hat,
-      ncol = 1
-    ),
-    pi_hat = 1 - dat0$pi.hat,
-    D = D0,
-    entropy = entropy,
-    maxit = maxit
-  )
-  
-  
-  
-  # HARD FAILURE
-  if (is.null(fit1$weights_all) ||
-      is.null(fit0$weights_all) ||
-      any(!is.finite(fit1$weights_all)) ||
-      any(!is.finite(fit0$weights_all))) {
-    
-    return(
-      list(
-        ATE = NA_real_,
-        theta1 = NA_real_,
-        theta0 = NA_real_,
-        fit1 = fit1,
-        fit0 = fit0,
-        hard_failure = TRUE
-      )
-    )
-  }
-  
- 
-  # ============================================================
-  # Closed-form ATE estimator
-  #
-  # theta_t =
-  # 1/N sum_i D_ti omega_ti Y_i
-  #
-  # No theta iteration.
-  # ============================================================
-  
-  N1 <- nrow(dat1)
-  N0 <- nrow(dat0)
-  
-  theta1_hat <- sum(
-    D1 *
-      fit1$weights_all *
-      dat1$y
-  ) / N1
-  
-  
-  theta0_hat <- sum(
-    D0 *
-      fit0$weights_all *
-      dat0$y
-  ) / N0
-  
-  
-  ATE_hat <-
-    theta1_hat -
-    theta0_hat
-  
-  
-  # ============================================================
-  # Diagnostics
-  # ============================================================
-  
-  list(
-    ATE = ATE_hat,
-    
-    theta1 = theta1_hat,
-    theta0 = theta0_hat,
-    
-    fit1 = fit1,
-    fit0 = fit0,
-    
-    normalization1 =
-      sum(D1 * fit1$weights_all) / N1,
-    
-    normalization0 =
-      sum(D0 * fit0$weights_all) / N0,
-    
-    balance_yhat1 =
-      sum(D1 *
-            fit1$weights_all *
-            dat1$y.hat) -
-      sum(dat1$y.hat),
-    
-    balance_yhat0 =
-      sum(D0 *
-            fit0$weights_all *
-            dat0$y.hat) -
-      sum(dat0$y.hat),
-    
-    max_score1 =
-      fit1$max_score,
-    
-    max_score0 =
-      fit0$max_score
-  )
-}
 
 
 # ---------------------------------------------------
@@ -4045,9 +3718,6 @@ psi_bar_ate <- function(
   
   q_fun <- function(p) {
     
-    if (entropy == "SL")
-      return(1 / p - 1)
-    
     if (entropy == "EL")
       return(-p)
     
@@ -4068,8 +3738,7 @@ psi_bar_ate <- function(
   
   weight_fun <- function(eta) {
     
-    if (entropy == "SL")
-      return(1 + eta)
+    
     
     if (entropy == "EL")
       return(-1 / eta)
@@ -4116,16 +3785,6 @@ psi_bar_ate <- function(
   
   
   # Domain protection for numerical differentiation
-  if (entropy == "SL") {
-    
-    if (any(eta1[D1 == 1] <= -1) ||
-        any(eta0[D0 == 1] <= -1)) {
-      
-      return(
-        rep(NA_real_, length(beta))
-      )
-    }
-  }
   
   if (entropy %in% c("EL", "HD", "CE")) {
     
@@ -8748,7 +8407,6 @@ run_one_replication_A2_stress <- function(
     ###########################################################################
     
     for (ent in c(
-      "SL",
       "EL",
       "ET",
       "HD",
@@ -9142,7 +8800,6 @@ run_one_replication_A2_stress <- function(
     ###########################################################################
     
     for (ent in c(
-      "SL",
       "EL",
       "ET",
       "HD",
@@ -9442,7 +9099,6 @@ A2_methods <- c(
   "IPW",
   "AIPW_LM",
   "AIPW_GAM",
-  "SL",
   "EL",
   "ET",
   "HD",
