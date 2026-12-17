@@ -2,9 +2,10 @@
 # SUPPLEMENTARY SEVERE-OVERLAP STRESS TEST
 #
 # Produces:
-#   Table S5: True propensity-score diagnostics
-#   Table S6: Complete estimator performance
-#   Supplementary figure: Mean maximum treated-arm weight
+#   Table S7: True propensity-score diagnostics
+#   Table S8: Complete estimator performance
+#   Table S9: Growth of maximum treated-arm weights
+#   Figure S1: Mean maximum treated-arm weight
 ###############################################################################
 
 rm(list = ls())
@@ -18,6 +19,7 @@ source(
   "Causal Inference/functions/stress_test_functions.R"
 )
 
+A2_methods <- c("IPW", "AIPW_LM", "AIPW_GAM", "EL", "ET", "HD", "CE")
 
 ###############################################################################
 # 2. SETTINGS
@@ -201,271 +203,28 @@ A2_long <-
 ###############################################################################
 # 8. COMPLETE A2 SUMMARY
 ###############################################################################
+A2_long <- A2_long %>%
+  dplyr::mutate(cover = Coverage,
+                ok = is.finite(Estimate) & is.finite(SE) & Success %in% 1 &
+                  is.finite(ESS1) & is.finite(MAXW1) & is.finite(ESS0) & is.finite(MAXW0))
 
-A2_summary <-
-  A2_long %>%
-
-  dplyr::group_by(
-    N,
-    target_rate,
-    method
-  ) %>%
-
+A2_summary <- A2_long %>%
+  dplyr::group_by(N, target_rate, method) %>%
   dplyr::summarise(
+    N_ok         = sum(ok),
+    Failure_Rate = 1 - N_ok / M,          # replications that crashed entirely count as failures too
+    Bias         = mean(Estimate[ok]) - A2_true_ATE,
+    MC_SD        = sd(Estimate[ok]),
+    RMSE         = sqrt(mean((Estimate[ok] - A2_true_ATE)^2)),
+    Avg_SE       = mean(SE[ok]),
+    SE_MC_Ratio  = Avg_SE / MC_SD,
+    Coverage     = mean(cover[ok]),
+    Mean_ESS1    = mean(ESS1[ok]),   Mean_ESS0  = mean(ESS0[ok]),
+    Mean_MAXW1   = mean(MAXW1[ok]),  Mean_MAXW0 = mean(MAXW0[ok]),
+    Median_MAXW1 = median(MAXW1[ok]), Worst_MAXW1 = max(MAXW1[ok]),
+    .groups = "drop")
 
-    ###########################################################################
-    # Number attempted
-    ###########################################################################
 
-    N_total =
-      M,
-
-
-    ###########################################################################
-    # Number with finite point estimates
-    ###########################################################################
-
-    N_est =
-      sum(
-        est_ok,
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # Number with valid analytic inference
-    ###########################################################################
-
-    N_valid =
-      sum(
-        analytic_ok,
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # Point-estimation failure rate
-    ###########################################################################
-
-    Est_Failure_Rate =
-      1 -
-      N_est / M,
-
-
-    ###########################################################################
-    # Analytic-inference failure rate
-    ###########################################################################
-
-    Failure_Rate =
-      1 -
-      N_valid / M,
-
-
-    ###########################################################################
-    # Average realized treatment rate
-    ###########################################################################
-
-    Mean_Treat_Rate =
-      mean(
-        TREAT_RATE,
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # Mean true propensity
-    ###########################################################################
-
-    Mean_True_PS =
-      mean(
-        TRUE_PS_MEAN,
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # Mean estimate
-    ###########################################################################
-
-    Mean_Estimate =
-      mean(
-        Estimate[est_ok],
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # Bias
-    ###########################################################################
-
-    Bias =
-      mean(
-        Estimate[est_ok] -
-          A2_true_ATE,
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # Monte Carlo SD
-    ###########################################################################
-
-    MC_SD =
-      sd(
-        Estimate[est_ok],
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # RMSE
-    ###########################################################################
-
-    RMSE =
-      sqrt(
-        mean(
-          (
-            Estimate[est_ok] -
-              A2_true_ATE
-          )^2,
-          na.rm = TRUE
-        )
-      ),
-
-
-    ###########################################################################
-    # Mean analytic standard error
-    ###########################################################################
-
-    Avg_SE =
-      mean(
-        SE[analytic_ok],
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # MC SD among analytic-valid replications
-    ###########################################################################
-
-    MC_SD_Analytic =
-      sd(
-        Estimate[analytic_ok],
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # SE / MC SD ratio
-    ###########################################################################
-
-    SE_MC_Ratio =
-      Avg_SE /
-      MC_SD_Analytic,
-
-
-    ###########################################################################
-    # Coverage
-    ###########################################################################
-
-    Coverage =
-      mean(
-        Coverage[analytic_ok],
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # Treated-arm ESS
-    ###########################################################################
-
-    Mean_ESS1 =
-      mean(
-        ESS1[weight1_ok],
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # Control-arm ESS
-    ###########################################################################
-
-    Mean_ESS0 =
-      mean(
-        ESS0[weight0_ok],
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # Mean maximum treated-arm weight
-    ###########################################################################
-
-    Mean_MAXW1 =
-      mean(
-        MAXW1[weight1_ok],
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # Mean maximum control-arm weight
-    ###########################################################################
-
-    Mean_MAXW0 =
-      mean(
-        MAXW0[weight0_ok],
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # Median maximum treated-arm weight
-    ###########################################################################
-
-    Median_MAXW1 =
-      median(
-        MAXW1[weight1_ok],
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # Median maximum control-arm weight
-    ###########################################################################
-
-    Median_MAXW0 =
-      median(
-        MAXW0[weight0_ok],
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # Worst maximum treated-arm weight
-    ###########################################################################
-
-    Worst_MAXW1 =
-      max(
-        MAXW1[weight1_ok],
-        na.rm = TRUE
-      ),
-
-
-    ###########################################################################
-    # Worst maximum control-arm weight
-    ###########################################################################
-
-    Worst_MAXW0 =
-      max(
-        MAXW0[weight0_ok],
-        na.rm = TRUE
-      ),
-
-
-    .groups =
-      "drop"
-  )
 
 
 ###############################################################################
@@ -475,16 +234,16 @@ A2_summary <-
 results_root <-
   "Causal Inference/results/overlap_stress_test"
 
-tableS5_dir <-
+tableS8_dir <-
   file.path(
     results_root,
-    "tableS5"
+    "tableS8"
   )
 
-tableS6_dir <-
+tableS7_dir <-
   file.path(
     results_root,
-    "tableS6"
+    "tableS7"
   )
 
 figure_dir <-
@@ -501,13 +260,13 @@ diagnostics_dir <-
 
 
 dir.create(
-  tableS5_dir,
+  tableS8_dir,
   recursive = TRUE,
   showWarnings = FALSE
 )
 
 dir.create(
-  tableS6_dir,
+  tableS7_dir,
   recursive = TRUE,
   showWarnings = FALSE
 )
@@ -539,11 +298,11 @@ saveRDS(
 
 
 ###############################################################################
-# 11. SUPPLEMENTARY TABLE S5
+# 11. SUPPLEMENTARY TABLE S7
 # TRUE PROPENSITY-SCORE DIAGNOSTICS
 ###############################################################################
 
-tableS5 <-
+tableS7 <-
   A2_all_results %>%
 
   dplyr::group_by(
@@ -613,26 +372,21 @@ tableS5 <-
   )
 
 
-###############################################################################
-# SAVE SUPPLEMENTARY TABLE S5
-###############################################################################
-
 write.csv(
-  tableS5,
+  tableS7,
   file.path(
-    tableS5_dir,
-    "tableS5_propensity_diagnostics.csv"
+    tableS7_dir,
+    "tableS7_propensity_diagnostics.csv"
   ),
   row.names = FALSE
 )
 
-
 ###############################################################################
-# 12. SUPPLEMENTARY TABLE S6
+# 12. SUPPLEMENTARY TABLE S8
 # COMPLETE ESTIMATOR PERFORMANCE
 ###############################################################################
 
-tableS6 <-
+tableS8 <-
   A2_summary %>%
 
   dplyr::mutate(
@@ -654,7 +408,6 @@ tableS6 <-
           "IPW",
           "AIPW_GAM",
           "AIPW_LM",
-          "SL",
           "EL",
           "ET",
           "HD",
@@ -683,10 +436,6 @@ tableS6 <-
 
         "AIPW_LM" =
           "AIPW-LM",
-
-        "SL" =
-          "SL",
-
         "EL" =
           "EL",
 
@@ -752,18 +501,41 @@ tableS6 <-
 
 
 ###############################################################################
-# SAVE SUPPLEMENTARY TABLE S6
+# SAVE SUPPLEMENTARY TABLE S8
 ###############################################################################
 
 write.csv(
-  tableS6,
+  tableS8,
   file.path(
-    tableS6_dir,
-    "tableS6_complete_performance.csv"
+    tableS8_dir,
+    "tableS8_complete_performance.csv"
   ),
   row.names = FALSE
 )
 
+###############################################################################
+# SAVE SUPPLEMENTARY TABLE S9
+###############################################################################
+tableS9_dir <- file.path(results_root, "tableS9")
+dir.create(tableS9_dir, recursive = TRUE, showWarnings = FALSE)
+
+tableS9 <- A2_summary %>%
+  dplyr::filter(method %in% c("IPW", "EL", "CE")) %>%
+  dplyr::mutate(
+    MaxW1_sqrtN = Mean_MAXW1 / sqrt(N),
+    target_rate = factor(sprintf("%.2f", target_rate), levels = c("0.50", "0.25", "0.10")),
+    method      = factor(method, levels = c("IPW", "EL", "CE"))) %>%
+  dplyr::arrange(target_rate, N, method) %>%
+  dplyr::transmute(
+    Target_Rate = target_rate, N, method,
+    Mean_MAXW1  = round(Mean_MAXW1, 1),
+    MaxW1_sqrtN = round(MaxW1_sqrtN, 2)) %>%
+  tidyr::pivot_wider(names_from = method,
+                     values_from = c(Mean_MAXW1, MaxW1_sqrtN),
+                     names_glue = "{method}_{.value}")
+
+write.csv(tableS9, file.path(tableS9_dir, "tableS9_overlap_weight_growth.csv"), row.names = FALSE)
+print(tableS9)
 
 ###############################################################################
 # 13. SUPPLEMENTARY FIGURE
@@ -811,7 +583,6 @@ figureS_overlap <-
   scale_color_manual(
     values = c(
       "IPW" = "#000000",
-      "SL"  = "#6A3D9A",
       "EL"  = "#1B9E77",
       "ET"  = "#D95F02",
       "HD"  = "#377EB8",
@@ -822,7 +593,6 @@ figureS_overlap <-
   scale_shape_manual(
     values = c(
       "IPW" = 16,
-      "SL"  = 18,
       "EL"  = 17,
       "ET"  = 15,
       "HD"  = 3,
@@ -884,50 +654,4 @@ ggsave(
 
   width = 8,
   height = 5
-)
-###############################################################################
-# 14. PRINT TABLES
-###############################################################################
-
-cat(
-  "\n============================================================\n"
-)
-
-cat(
-  "SUPPLEMENTARY TABLE S5\n"
-)
-
-cat(
-  "TRUE PROPENSITY-SCORE DIAGNOSTICS\n"
-)
-
-cat(
-  "============================================================\n\n"
-)
-
-print(
-  tableS5,
-  n = Inf
-)
-
-
-cat(
-  "\n============================================================\n"
-)
-
-cat(
-  "SUPPLEMENTARY TABLE S6\n"
-)
-
-cat(
-  "COMPLETE ESTIMATOR PERFORMANCE\n"
-)
-
-cat(
-  "============================================================\n\n"
-)
-
-print(
-  tableS6,
-  n = Inf
 )
