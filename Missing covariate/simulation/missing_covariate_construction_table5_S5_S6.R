@@ -30,7 +30,7 @@
 
 rm(list = ls())
 
-source("construction_functions.R")
+source("Missing covariate/functions/missing_covariate_construction_functions.R")
 
 ###############################################################################
 # 1. SETTINGS
@@ -38,11 +38,12 @@ source("construction_functions.R")
 
 B              <- 1000                                   # Monte Carlo replications
 cores          <- max(1, parallel::detectCores() - 1)    # used on Mac/Linux only
-results_dir    <- "results"
+results_dir    <- "Missing covariate/results"
 rds_file       <- file.path(results_dir, sprintf("res_construction_B%d.rds", B))
 RUN_SIMULATION <- !file.exists(rds_file)                 # TRUE forces a new run
 
 dir.create(results_dir, recursive = TRUE, showWarnings = FALSE)
+
 
 ###############################################################################
 # 2. RUN THE SIMULATION (OR LOAD SAVED RESULTS)
