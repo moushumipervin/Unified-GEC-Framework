@@ -41,8 +41,7 @@ Causal Inference/
 │   └── supplementary/
 │       ├── tableS1_causal_n2000.R
 │       ├── tableS2_weight_diagnostics_n1000.R
-│       ├── tableS5_tableS6_overlap_stress_test.R
-│       └── tableS7_overlap_weight_growth.R
+│       └── tableS7_tableS8_tableS9_figureS1_overlap_stress_test.R
 │
 └── application/
     └── table5_lalonde.R
