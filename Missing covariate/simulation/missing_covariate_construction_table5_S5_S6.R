@@ -29,7 +29,7 @@
 ###############################################################################
 
 rm(list = ls())
-
+RNGkind("Mersenne-Twister", "Inversion", "Rejection")
 source("Missing covariate/functions/missing_covariate_construction_functions.R")
 
 ###############################################################################
