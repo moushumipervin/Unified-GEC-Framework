@@ -49,9 +49,11 @@ Causal Inference/
 
 Missing Covariate/
 ├── functions/
+│   ├── missing_covariate_construction_functions.R
 │   └── missing_covariate_functions.R
 │
 └── simulation/
+│   ├── missing_covariate_construction_table5_S5_S6.R
     └── table4_tableS4_missing_covariate_simulation.R
 ...
 
