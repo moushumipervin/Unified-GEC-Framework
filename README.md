@@ -28,8 +28,7 @@ Semi-supervised/
 │
 └── application/
     └── nhanes/
-        └── table6_tableS8_tableS9_nhanes_analysis.R
-
+        └── table7_tableS10_tableS11_nhanes_analysis.R
 
 Causal Inference/
 ├── functions/
