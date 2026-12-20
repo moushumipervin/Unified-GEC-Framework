@@ -62,25 +62,26 @@ Missing Covariate/
 
 ## Manuscript Output Map
 
-| Manuscript output            | R script                                                                          |
-| ---------------------------- | --------------------------------------------------------------------------------- |
-| Figure 1                     | `Semi-supervised/simulation/figure1_semi_supervised.R`                            |
-| Table 3                      | `Causal Inference/simulation/table3_causal.R`                                     |
-| Table 4                      | `Missing Covariate/simulation/table4_tableS4_missing_covariate_simulation.R`      |
-| Table 5                      | `Causal Inference/application/table5_lalonde.R`                                   |
-| Table 6                      | `Semi-supervised/application/nhanes/table6_tableS8_tableS9_nhanes_analysis.R`     |
-| Table S1                     | `Causal Inference/simulation/supplementary/tableS1_causal_n2000.R`                |
-| Table S2                     | `Causal Inference/simulation/supplementary/tableS2_weight_diagnostics_n1000.R`    |
-| Table S3                     | `Semi-supervised/simulation/supplementary/tableS3_mcar_or2.R`                     |
-| Table S4                     | `Missing Covariate/simulation/table4_tableS4_missing_covariate_simulation.R`      |
-| Table S5                     | `Causal Inference/simulation/supplementary/tableS5_tableS6_overlap_stress_test.R` |
-| Table S6                     | `Causal Inference/simulation/supplementary/tableS5_tableS6_overlap_stress_test.R` |
-| Table S7                     | `Causal Inference/simulation/supplementary/tableS7_overlap_weight_growth.R`       |
-| Table S8                     | `Semi-supervised/application/nhanes/table6_tableS8_tableS9_nhanes_analysis.R`     |
-| Table S9                     | `Semi-supervised/application/nhanes/table6_tableS8_tableS9_nhanes_analysis.R`     |
-| Supplementary overlap figure | `Causal Inference/simulation/supplementary/tableS5_tableS6_overlap_stress_test.R` |
-
-
+| Manuscript output | R script |
+| --- | --- |
+| Figure 1 | `Semi-supervised/simulation/figure1_semi_supervised.R` |
+| Table 3 | `Causal Inference/simulation/table3_causal.R` |
+| Table 4 | `Missing Covariate/simulation/table4_tableS4_missing_covariate_simulation.R` |
+| Table 5 | `Missing Covariate/simulation/missing_covariate_construction_table5_S5_S6.R` |
+| Table 6 | `Causal Inference/application/table6_lalonde.R` |
+| Table 7 | `Semi-supervised/application/nhanes/table7_tableS10_tableS11_nhanes_analysis.R` |
+| Table S1 | `Causal Inference/simulation/supplementary/tableS1_causal_n2000.R` |
+| Table S2 | `Causal Inference/simulation/supplementary/tableS2_weight_diagnostics_n1000.R` |
+| Table S3 | `Semi-supervised/simulation/supplementary/tableS3_mcar_or2.R` |
+| Table S4 | `Missing Covariate/simulation/table4_tableS4_missing_covariate_simulation.R` |
+| Table S5 | `Missing Covariate/simulation/missing_covariate_construction_table5_S5_S6.R` |
+| Table S6 | `Missing Covariate/simulation/missing_covariate_construction_table5_S5_S6.R` |
+| Table S7 | `Causal Inference/simulation/supplementary/tableS7_tableS8_tableS9_figureS1_overlap_stress_test.R` |
+| Table S8 | `Causal Inference/simulation/supplementary/tableS7_tableS8_tableS9_figureS1_overlap_stress_test.R` |
+| Table S9 | `Causal Inference/simulation/supplementary/tableS7_tableS8_tableS9_figureS1_overlap_stress_test.R` |
+| Table S10 | `Semi-supervised/application/nhanes/table7_tableS10_tableS11_nhanes_analysis.R` |
+| Table S11 | `Semi-supervised/application/nhanes/table7_tableS10_tableS11_nhanes_analysis.R` |
+| Figure S1 | `Causal Inference/simulation/supplementary/tableS7_tableS8_tableS9_figureS1_overlap_stress_test.R` |
 
 
 
@@ -109,11 +110,11 @@ source("Missing Covariate/simulation/table4_tableS4_missing_covariate_simulation
 ```
 
 ```r
-source("Causal Inference/application/table5_lalonde.R")
+source("Causal Inference/application/table6_lalonde.R")
 ```
 
 ```r
-source("Semi-supervised/application/nhanes/table6_tableS8_tableS9_nhanes_analysis.R")
+source("Semi-supervised/application/nhanes/table7_tableS10_tableS11_nhanes_analysis.R")
 ```
 
 For supplementary analyses, run the corresponding script listed in the Manuscript Output Map above.
