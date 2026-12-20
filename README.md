@@ -44,7 +44,7 @@ Causal Inference/
 │       └── tableS7_tableS8_tableS9_figureS1_overlap_stress_test.R
 │
 └── application/
-    └── table5_lalonde.R
+    └── table6_lalonde.R
 
 
 Missing Covariate/
